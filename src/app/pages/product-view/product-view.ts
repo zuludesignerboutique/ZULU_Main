@@ -185,12 +185,13 @@ export class ProductView implements OnInit, OnDestroy {
   private fetchProduct(id: string | number) {
     this.isLoading = true;
     this.error = null;
-    this.http.get<any[]>('/api/products')
+    // Single-row endpoint — previously this downloaded the entire products
+    // catalog on every product page and picked one item client-side.
+    this.http.get<any>(`/api/products/${id}`)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (data) => {
-          const found = data.find(p => p.id == id);
-          if (found) {
+        next: (found) => {
+          if (found && found.id != null) {
             this.product = found;
             this.selectedImageUrl = null;
             this.saveProductToCache(found);
@@ -200,20 +201,22 @@ export class ProductView implements OnInit, OnDestroy {
           this.isLoading = false;
           this.loadWishlistState();
         },
-        error: () => {
-          this.error = 'Failed to load product.';
+        error: (err) => {
+          this.error = err?.status === 404
+            ? `Product with id "${id}" not found.`
+            : 'Failed to load product.';
           this.isLoading = false;
         }
       });
   }
 
   private fetchProductSilently(id: string | number) {
-    this.http.get<any[]>('/api/products')
+    // Background refresh of a cached/state product — single row, not the catalog.
+    this.http.get<any>(`/api/products/${id}`)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (data) => {
-          const found = data.find(p => p.id == id);
-          if (found) {
+        next: (found) => {
+          if (found && found.id != null) {
             this.product = found;
             this.selectedImageUrl = null;
             this.saveProductToCache(found);

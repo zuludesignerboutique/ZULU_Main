@@ -121,8 +121,10 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     // Same unified `products` table issue as ProductService/admin-products —
     // without brand=zulu this pulls in Pooboo apparel/fabrics/accessories too.
+    // Only the 4 cards shown on the home page are fetched (server-side cap),
+    // instead of downloading the whole catalog and slicing it here.
     this.http
-      .get<Product[]>('/api/products', { params: { brand: 'zulu' } })
+      .get<Product[]>('/api/products', { params: { brand: 'zulu', limit: '4' } })
       .subscribe({
 
         next: (data) => {

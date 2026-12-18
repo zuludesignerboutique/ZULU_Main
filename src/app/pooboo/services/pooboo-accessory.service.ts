@@ -11,12 +11,14 @@ export class PoobooAccessoryService {
   constructor(private http: HttpClient) {}
 
   // storefront: only active accessories, optional accessory_type/search/sort/tag filters
-  getAll(filters?: { type?: string; search?: string; sort?: string; tag?: string }): Observable<PoobooAccessory[]> {
+  getAll(filters?: { type?: string; search?: string; sort?: string; tag?: string; page?: number; limit?: number }): Observable<PoobooAccessory[]> {
     let params = new HttpParams();
     if (filters?.type)   params = params.set('type', filters.type);
     if (filters?.search) params = params.set('search', filters.search);
     if (filters?.sort)   params = params.set('sort', filters.sort);
     if (filters?.tag)    params = params.set('tag', filters.tag);
+    if (filters?.page)   params = params.set('page', String(filters.page));
+    if (filters?.limit)  params = params.set('limit', String(filters.limit));
     return this.http.get<PoobooAccessory[]>(this.base, { params });
   }
 

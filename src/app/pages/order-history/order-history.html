@@ -135,6 +135,13 @@
       </div>
 
     </div>
+
+    <!-- LOAD MORE (server pagination) -->
+    <div class="load-more-wrap" *ngIf="hasMore">
+      <button class="btn-load-more" (click)="loadMore()" [disabled]="isLoadingMore">
+        {{ isLoadingMore ? 'Loading…' : 'Load More' }}
+      </button>
+    </div>
   </div>
 
 </div>

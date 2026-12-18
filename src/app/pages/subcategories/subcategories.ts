@@ -82,22 +82,27 @@ export class SubcategoriesComponent implements OnInit {
   }
 
   private loadProducts(categoryName: string) {
-    this.http.get<Product[]>('/api/products').subscribe({
-      next: (data) => {
-        const label = categoryName.toLowerCase().trim();
-        this.allProducts = data.filter(
-          p => (p.category || '').toLowerCase().trim() === label
-        );
-        this.filterProducts();
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error('[Subcategories] API error:', err);
-        this.isLoading = false;
-        this.cdr.detectChanges();
-      }
-    });
+    // Server-side category filter — the backend returns only this category's
+    // rows instead of shipping the whole catalog for client-side filtering.
+    this.http
+      .get<Product[]>('/api/products', { params: { category: categoryName } })
+      .subscribe({
+        next: (data) => {
+          const label = categoryName.toLowerCase().trim();
+          // Keep the case-insensitive guard as a safety net for legacy rows.
+          this.allProducts = data.filter(
+            p => (p.category || '').toLowerCase().trim() === label
+          );
+          this.filterProducts();
+          this.isLoading = false;
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          console.error('[Subcategories] API error:', err);
+          this.isLoading = false;
+          this.cdr.detectChanges();
+        }
+      });
   }
 
   selectSubcategory(key: string) {

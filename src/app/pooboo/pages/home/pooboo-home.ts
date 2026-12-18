@@ -98,9 +98,10 @@ export class PoobooHome implements OnInit, OnDestroy {
 
   loadFeatured() {
     this.isLoading = true;
-    const filters = this.selectedAgeGroup !== 'all'
-      ? { age_group: this.selectedAgeGroup }
-      : undefined;
+    // Only the 8 featured cards are needed — ask the server for 8 instead of
+    // downloading the whole Pooboo catalog and slicing it in the browser.
+    const filters: { age_group?: string; limit?: number } = { limit: 8 };
+    if (this.selectedAgeGroup !== 'all') filters.age_group = this.selectedAgeGroup;
 
     this.poobooProductService.getAll(filters).subscribe({
       next: (data: PoobooProduct[]) => {

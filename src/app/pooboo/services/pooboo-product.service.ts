@@ -10,13 +10,15 @@ export class PoobooProductService {
 
   constructor(private http: HttpClient) {}
 
-  getAll(filters?: { age_group?: string; age_groups?: string[]; gender?: string; category?: string; tag?: string }): Observable<PoobooProduct[]> {
+  getAll(filters?: { age_group?: string; age_groups?: string[]; gender?: string; category?: string; tag?: string; page?: number; limit?: number }): Observable<PoobooProduct[]> {
     let params = new HttpParams();
     if (filters?.age_groups?.length) params = params.set('age_groups', JSON.stringify(filters.age_groups));
     else if (filters?.age_group) params = params.set('age_group', filters.age_group);
     if (filters?.gender)    params = params.set('gender', filters.gender);
     if (filters?.category)  params = params.set('category', filters.category);
     if (filters?.tag)       params = params.set('tag', filters.tag);
+    if (filters?.page)      params = params.set('page', String(filters.page));
+    if (filters?.limit)     params = params.set('limit', String(filters.limit));
     return this.http.get<PoobooProduct[]>(this.base, { params });
   }
 

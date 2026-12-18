@@ -26,6 +26,12 @@ export class PoobooProducts implements OnInit, OnDestroy {
   loading     = true;
   error       = '';
 
+  // 📄 Server pagination — "Load More" appends the next page.
+  page        = 1;
+  readonly pageSize = 24;
+  hasMore     = false;
+  loadingMore = false;
+
   selectedCategory = '';
   selectedAgeGroup = '';
   selectedGender   = '';
@@ -76,16 +82,25 @@ export class PoobooProducts implements OnInit, OnDestroy {
       });
     });
 
-    this.http.get<any[]>(`${this.api}/api/pooboo/products`).subscribe({
+    this.loadPage(1);
+  }
+
+  private loadPage(page: number) {
+    const first = page === 1;
+    if (first) this.loading = true; else this.loadingMore = true;
+
+    this.http.get<any[]>(`${this.api}/api/pooboo/products?page=${page}&limit=${this.pageSize}`).subscribe({
       next: (data) => {
         this.ngZone.run(() => {         // 👈 wrap in ngZone.run()
           // Only show apparel categories on the Products page
           // (fabrics & accessories have their own dedicated pages)
           const apparel = data.filter(p => this.categories.includes(p.category));
-          this.products = apparel;
-          this.filtered = [...apparel];   // 👈 spread to create new reference
-          this.allTags  = [...new Set(apparel.flatMap(p => p.tags || []))];
+          this.products = first ? apparel : [...this.products, ...apparel];
+          this.page     = page;
+          this.hasMore  = data.length === this.pageSize;
           this.loading  = false;
+          this.loadingMore = false;
+          this.applyFilters();
           this.cdr.detectChanges();    // 👈 force CD
         });
       },
@@ -93,10 +108,16 @@ export class PoobooProducts implements OnInit, OnDestroy {
         this.ngZone.run(() => {
           this.error   = 'Failed to load products.';
           this.loading = false;
+          this.loadingMore = false;
           this.cdr.detectChanges();
         });
       }
     });
+  }
+
+  loadMore() {
+    if (this.loading || this.loadingMore || !this.hasMore) return;
+    this.loadPage(this.page + 1);
   }
 
   applyFilters() {

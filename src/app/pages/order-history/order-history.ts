@@ -19,6 +19,13 @@ export class OrderHistoryComponent implements OnInit {
   errorMsg = '';
   imageBase = '/uploads/';
 
+  // 📄 Server pagination — "Load More" appends older orders.
+  readonly pageSize = 50;
+  hasMore = false;
+  isLoadingMore = false;
+  private offset = 0;
+  private email = '';
+
   // ✅ id of the order currently being cancelled (disables its button / shows spinner text)
   cancellingId: number | null = null;
 
@@ -54,22 +61,40 @@ export class OrderHistoryComponent implements OnInit {
       return;
     }
 
+    this.email = email;
+    this.loadPage(0);
+  }
+
+  private loadPage(offset: number) {
+    const first = offset === 0;
+    if (first) this.isLoading = true; else this.isLoadingMore = true;
+
     this.http.get<any[]>(
-      `/api/orders/user/${encodeURIComponent(email)}`
+      `/api/orders/user/${encodeURIComponent(this.email)}?limit=${this.pageSize}&offset=${offset}`
     ).subscribe({
       next: (data) => {
         console.log('[OrderHistory] data:', data);
-        this.orders = Array.isArray(data) ? data : [];
+        const list = Array.isArray(data) ? data : [];
+        this.orders = first ? list : [...this.orders, ...list];
+        this.offset = offset;
+        this.hasMore = list.length === this.pageSize;
         this.isLoading = false;
+        this.isLoadingMore = false;
         this.cdr.detectChanges(); // force Angular to re-render after HTTP response
       },
       error: (err) => {
         console.error('[OrderHistory] error:', err.status, err.error);
         this.errorMsg = 'Could not load orders. Please try again.';
         this.isLoading = false;
+        this.isLoadingMore = false;
         this.cdr.detectChanges();
       }
     });
+  }
+
+  loadMore() {
+    if (this.isLoading || this.isLoadingMore || !this.hasMore) return;
+    this.loadPage(this.offset + this.pageSize);
   }
 
   parseItems(items: any): any[] {

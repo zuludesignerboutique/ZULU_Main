@@ -7,6 +7,8 @@ import { Product } from '../core/models/product.model';
 export interface ProductQueryOptions {
   search?: string;
   sort?: string; // 'newest' | 'price_asc' | 'price_desc'
+  page?: number;  // 1-based page index (optional)
+  limit?: number; // page size (optional, backend caps at 200)
 }
 
 @Injectable({
@@ -29,6 +31,8 @@ export class ProductService {
     const params: Record<string, string> = { brand: 'zulu' };
     if (options.search) params['search'] = options.search;
     if (options.sort) params['sort'] = options.sort;
+    if (options.page) params['page'] = String(options.page);
+    if (options.limit) params['limit'] = String(options.limit);
 
     return this.http.get<Product[]>(this.apiUrl, { params });
   }

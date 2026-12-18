@@ -72,6 +72,14 @@
     </div>
   </div>
 </div>
+
+    @if (hasMore) {
+      <div class="load-more-wrap">
+        <button class="load-more-btn" (click)="loadMore()" [disabled]="isLoadingMore">
+          {{ isLoadingMore ? 'Loading…' : 'Load More' }}
+        </button>
+      </div>
+    }
   }
 
 </section>

@@ -347,3 +347,35 @@
     &.sk-img { height: 220px; }
   }
 }
+// ── LOAD MORE ────────────────────────────────────
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 48px;
+}
+
+.load-more-btn {
+  padding: 13px 44px;
+  background: transparent;
+  color: #c8a96e;
+  border: 1px solid rgba(200,169,110,0.4);
+  border-radius: 40px;
+  font-family: 'Jost', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+
+  &:hover:not(:disabled) {
+    background: #c8a96e;
+    color: #0d0d0d;
+    border-color: #c8a96e;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}

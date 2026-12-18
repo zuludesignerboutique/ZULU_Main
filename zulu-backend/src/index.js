@@ -1859,6 +1859,13 @@ app.get('/api/products', (req, res) => {
   };
   sql += ' ORDER BY ' + (sort === 'popular' ? 'created_at DESC' : (sortMap[sort] || 'created_at DESC'));
 
+  // Pagination (optional). Default cap prevents unbounded catalog scans.
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 200));
+  const offset = (page - 1) * limit;
+  sql += ' LIMIT ? OFFSET ?';
+  params.push(limit, offset);
+
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     // Parse JSON fields
@@ -1871,6 +1878,8 @@ app.get('/api/products', (req, res) => {
     });
     // Attach the multi-image gallery (falls back to [] for old single-image products)
     attachImagesToProducts(results, (withImages) => {
+      // Short public cache to cut repeated function invocations
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       res.json(withImages);
     });
   });
@@ -1909,6 +1918,7 @@ app.get('/api/products/:id', (req, res) => {
     }
     fetchProductImages([p.id], (imgMap) => {
       p.images = imgMap[p.id] || [];
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       res.json(p);
     });
   });
@@ -2236,6 +2246,7 @@ app.get('/api/gallery', (req, res) => {
     (err, rows) => {
       if (err) return res.status(500).json({ error: 'Database error' });
       const withUrls = rows.map(r => ({ ...r, image_url: `/uploads/${r.image_url}` }));
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=120, stale-while-revalidate=600');
       res.json(withUrls);
     }
   );
@@ -2361,6 +2372,7 @@ app.post('/api/admin/gallery/reorder', authenticateToken, requireAdmin, (req, re
 app.get('/api/categories', (req, res) => {
   db.query('SELECT * FROM categories ORDER BY name', (err, rows) => {
     if (err) return res.status(500).json({ error: 'Database error' });
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=900');
     res.json(rows);
   });
 });
@@ -2393,6 +2405,7 @@ app.get('/api/subcategories', (req, res) => {
   sql += ' ORDER BY name';
   db.query(sql, params, (err, rows) => {
     if (err) return res.status(500).json({ error: 'Database error' });
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=900');
     res.json(rows);
   });
 });
@@ -2738,12 +2751,18 @@ app.get('/api/orders/user/:email', authenticateToken, (req, res) => {
     WHERE o.email = ?
     GROUP BY o.id
     ORDER BY o.created_at DESC
+    LIMIT ? OFFSET ?
   `;
-  db.query(sql, [req.params.email], (err, results) => {
+  // Bounded by default so a long order history can't return an unbounded
+  // jsonb-aggregated payload (kept as a plain array for the frontend).
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 100));
+  const offset = Math.max(0, parseInt(req.query.offset) || 0);
+  db.query(sql, [req.params.email, limit, offset], (err, results) => {
     if (err) {
       console.error('Fetch user orders error:', err);
       return res.status(500).json({ error: 'Failed to fetch orders' });
     }
+    res.set('Cache-Control', 'private, no-store');
     res.json(results);
   });
 });
@@ -3220,13 +3239,22 @@ app.get('/api/pooboo/products', (req, res) => {
 
   sql += ' ORDER BY created_at DESC';
 
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 200));
+  const offset = (page - 1) * limit;
+  sql += ' LIMIT ? OFFSET ?';
+  params.push(limit, offset);
+
   db.query(sql, params, (err, results) => {
     if (err) {
       console.error('POOBOO fetch products error:', err);
       return res.status(500).json({ error: 'Database error' });
     }
     const parsed = results.map(parsePoobooProduct);
-    attachImagesToPoobooProducts(parsed, (withImages) => res.json(withImages));
+    attachImagesToPoobooProducts(parsed, (withImages) => {
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      res.json(withImages);
+    });
   });
 });
 
@@ -3243,6 +3271,7 @@ app.get('/api/pooboo/products/tags/list', (req, res) => {
       if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = []; } }
       (list || []).forEach(t => tagSet.add(t));
     });
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=900');
     res.json([...tagSet]);
   });
 });
@@ -3264,6 +3293,7 @@ app.get('/api/pooboo/products/:id', (req, res) => {
     const parsed = parsePoobooProduct(result[0]);
     fetchPoobooProductImages([parsed.id], (imgMap) => {
       parsed.images = imgMap[parsed.id] || [];
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       res.json(parsed);
     });
   });
@@ -3582,10 +3612,19 @@ app.get('/api/pooboo/fabrics', (req, res) => {
     default:            sql += ' ORDER BY created_at DESC';      break;
   }
 
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 200));
+  const offset = (page - 1) * limit;
+  sql += ' LIMIT ? OFFSET ?';
+  params.push(limit, offset);
+
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     const parsed = results.map(parsePoobooFabric);
-    attachImagesToPoobooFabrics(parsed, (withImages) => res.json(withImages));
+    attachImagesToPoobooFabrics(parsed, (withImages) => {
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      res.json(withImages);
+    });
   });
 });
 
@@ -3602,6 +3641,7 @@ app.get('/api/pooboo/fabrics/tags/list', (req, res) => {
       if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = []; } }
       (list || []).forEach(t => tagSet.add(t));
     });
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=900');
     res.json([...tagSet]);
   });
 });
@@ -3630,6 +3670,7 @@ app.get('/api/pooboo/fabrics/:id', (req, res) => {
     const parsed = parsePoobooFabric(result[0]);
     fetchPoobooFabricImages([parsed.id], (imgMap) => {
       parsed.images = imgMap[parsed.id] || [];
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       res.json(parsed);
     });
   });
@@ -3926,10 +3967,19 @@ app.get('/api/pooboo/accessories', (req, res) => {
     default:            sql += ' ORDER BY created_at DESC'; break;
   }
 
+  const page = Math.max(1, parseInt(req.query.page) || 1);
+  const limit = Math.min(200, Math.max(1, parseInt(req.query.limit) || 200));
+  const offset = (page - 1) * limit;
+  sql += ' LIMIT ? OFFSET ?';
+  params.push(limit, offset);
+
   db.query(sql, params, (err, results) => {
     if (err) return res.status(500).json({ error: 'Database error' });
     const parsed = results.map(parsePoobooAccessory);
-    attachImagesToPoobooAccessories(parsed, (withImages) => res.json(withImages));
+    attachImagesToPoobooAccessories(parsed, (withImages) => {
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
+      res.json(withImages);
+    });
   });
 });
 
@@ -3951,6 +4001,7 @@ app.get('/api/pooboo/accessories/tags/list', (req, res) => {
       if (typeof list === 'string') { try { list = JSON.parse(list); } catch { list = []; } }
       (list || []).forEach(t => tagSet.add(t));
     });
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=900');
     res.json([...tagSet]);
   });
 });
@@ -3979,6 +4030,7 @@ app.get('/api/pooboo/accessories/:id', (req, res) => {
     const parsed = parsePoobooAccessory(result[0]);
     fetchPoobooAccessoryImages([parsed.id], (imgMap) => {
       parsed.images = imgMap[parsed.id] || [];
+      res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
       res.json(parsed);
     });
   });
@@ -4436,6 +4488,7 @@ app.get('/api/zulu/reviews', (req, res) => {
       console.error('GET reviews error:', err);
       return res.status(500).json({ error: 'Failed to fetch reviews' });
     }
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
     res.json(results.map(mapReview));
   });
 });
@@ -4476,6 +4529,7 @@ app.get('/api/zulu/reviews/product/:productId', (req, res) => {
       console.error('GET product reviews error:', err);
       return res.status(500).json({ error: 'Failed to fetch reviews' });
     }
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
     res.json(results.map(mapReview));
   });
 });
@@ -5130,6 +5184,7 @@ function fetchCategoryLandingCards(whereClause, params, cb) {
 app.get('/api/category-landing', (req, res) => {
   fetchCategoryLandingCards('WHERE is_active = 1', [], (err, cards) => {
     if (err) return res.status(500).json({ error: 'Database error' });
+    res.set('Cache-Control', 'public, max-age=0, s-maxage=120, stale-while-revalidate=600');
     res.json({ cards });
   });
 });

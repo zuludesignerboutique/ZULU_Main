@@ -11,6 +11,7 @@ import { ProductToolbar } from '../../components/product-toolbar/product-toolbar
 interface ProductQuery {
   search: string;
   sort: string;
+  page: number;
 }
 
 @Component({
@@ -23,13 +24,18 @@ interface ProductQuery {
 export class Products implements OnInit, OnDestroy {
   products: Product[] = [];
   isLoading = true;
+  isLoadingMore = false;
   error: string | null = null;
   hasActiveSearch = false;
+  hasMore = false;
 
-  // Single source of truth for the current search/sort — switchMap below
+  // Page size kept in sync with backend pagination (backend default cap 200).
+  readonly pageSize = 24;
+
+  // Single source of truth for the current search/sort/page — switchMap below
   // automatically cancels a stale in-flight request if the user types again
   // or changes the sort before the previous response arrives.
-  private query$ = new BehaviorSubject<ProductQuery>({ search: '', sort: 'newest' });
+  private query$ = new BehaviorSubject<ProductQuery>({ search: '', sort: 'newest', page: 1 });
   private sub?: Subscription;
 
   constructor(
@@ -53,23 +59,31 @@ export class Products implements OnInit, OnDestroy {
 
     this.sub = this.query$
       .pipe(
-        switchMap(({ search, sort }) => {
-          this.isLoading = true;
+        switchMap(({ search, sort, page }) => {
+          if (page === 1) {
+            this.isLoading = true;
+          } else {
+            this.isLoadingMore = true;
+          }
           this.error = null;
           this.cdr.detectChanges();
-          return this.productService.getProducts({ search, sort });
+          return this.productService.getProducts({ search, sort, page, limit: this.pageSize });
         })
       )
       .subscribe({
         next: (data) => {
-          this.products = data;
+          const page = this.query$.value.page;
+          this.products = page === 1 ? data : [...this.products, ...data];
+          this.hasMore = data.length === this.pageSize;
           this.isLoading = false;
+          this.isLoadingMore = false;
           this.cdr.detectChanges();
         },
         error: (err) => {
           console.error('❌ API Error:', err);
           this.error = 'Could not load products.';
           this.isLoading = false;
+          this.isLoadingMore = false;
           this.cdr.detectChanges();
         }
       });
@@ -77,11 +91,17 @@ export class Products implements OnInit, OnDestroy {
 
   onSearchChange(term: string): void {
     this.hasActiveSearch = !!term;
-    this.query$.next({ ...this.query$.value, search: term });
+    // Reset to the first page whenever the query changes.
+    this.query$.next({ ...this.query$.value, search: term, page: 1 });
   }
 
   onSortChange(sort: string): void {
-    this.query$.next({ ...this.query$.value, sort });
+    this.query$.next({ ...this.query$.value, sort, page: 1 });
+  }
+
+  loadMore(): void {
+    if (this.isLoading || this.isLoadingMore || !this.hasMore) return;
+    this.query$.next({ ...this.query$.value, page: this.query$.value.page + 1 });
   }
 
   ngOnDestroy(): void {

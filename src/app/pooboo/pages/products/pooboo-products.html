@@ -114,6 +114,12 @@
       </div>
     </div>
 
+    <div class="load-more-wrap" *ngIf="!loading && hasMore">
+      <button class="btn-load-more" (click)="loadMore()" [disabled]="loadingMore">
+        {{ loadingMore ? 'Loading…' : 'Load More' }}
+      </button>
+    </div>
+
   </section>
 
 </div>
